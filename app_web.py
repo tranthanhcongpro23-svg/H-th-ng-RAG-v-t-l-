@@ -3,6 +3,8 @@ import re
 import json
 import math
 import uuid
+import html
+import pandas as pd
 from PIL import Image
 from dotenv import load_dotenv
 from google import genai
@@ -28,6 +30,11 @@ st.markdown("""
 
     header[data-testid="stHeader"] {
         background: transparent !important;
+    }
+
+    /* Ẩn hoàn toàn dòng chữ nhỏ "Press Enter to submit form" / "Press Enter to apply" */
+    [data-testid="InputInstructions"] {
+        display: none !important;
     }
 
     /* Thanh bên trái (Sidebar) Navy tối hơn một tông */
@@ -82,13 +89,13 @@ st.markdown("""
         gap: 10px;
         padding: 8px 10px;
         border-radius: 8px;
-        font-size: 0.92rem;
+        font-size: 0.94rem;
         color: #E2E8F0 !important;
         margin-bottom: 4px;
         background: transparent;
     }
     .sidebar-empty-history {
-        font-size: 0.8rem;
+        font-size: 0.82rem;
         color: #64748B !important;
         padding: 2px 12px 10px 12px;
         font-style: italic;
@@ -101,8 +108,8 @@ st.markdown("""
         border: 1px solid rgba(56, 189, 248, 0.22) !important;
         border-radius: 10px;
         font-weight: 500;
-        font-size: 0.86rem;
-        padding: 0.42rem 0.65rem;
+        font-size: 0.9rem;
+        padding: 0.45rem 0.7rem;
         justify-content: flex-start !important;
         text-align: left;
     }
@@ -122,7 +129,7 @@ st.markdown("""
         font-weight: 600;
     }
 
-    /* Nút bấm & Nút tải PDF trong vùng chính */
+    /* Nút bấm chung trong vùng chính */
     [data-testid="stMainBlockContainer"] .stButton button {
         background-color: #10324F !important;
         border: 1px solid rgba(56, 189, 248, 0.45) !important;
@@ -131,14 +138,28 @@ st.markdown("""
     [data-testid="stMainBlockContainer"] .stButton button p {
         color: #F8FAFC !important;
         font-weight: 600 !important;
+        font-size: 0.98rem !important;
     }
     [data-testid="stMainBlockContainer"] .stButton button:hover {
         background-color: #164873 !important;
         border-color: #38BDF8 !important;
     }
 
-    /* Nút Tải PDF: Ô vuông nhỏ gọn, màu Cyan sáng nổi bật, chữ đen đậm cực rõ */
-   [data-testid="stElementContainer"]:has([data-testid="stDownloadButton"]),
+    /* Nút chính nổi bật */
+    [data-testid="stMainBlockContainer"] .stButton button[kind="primary"] {
+        background-color: #38BDF8 !important;
+        border: 2px solid #7DD3FC !important;
+    }
+    [data-testid="stMainBlockContainer"] .stButton button[kind="primary"] p {
+        color: #051320 !important;
+        font-weight: 800 !important;
+    }
+    [data-testid="stMainBlockContainer"] .stButton button[kind="primary"]:hover {
+        background-color: #7DD3FC !important;
+    }
+
+    /* Nút Tải PDF: Ô vuông nhỏ gọn góc phải, màu Cyan sáng, chữ đen đậm */
+    [data-testid="stElementContainer"]:has([data-testid="stDownloadButton"]),
     .element-container:has([data-testid="stDownloadButton"]),
     [data-testid="stDownloadButton"] {
         width: 100% !important;
@@ -160,7 +181,7 @@ st.markdown("""
     [data-testid="stDownloadButton"] button span {
         color: #051320 !important;
         font-weight: 800 !important;
-        font-size: 0.92rem !important;
+        font-size: 0.95rem !important;
         margin: 0 !important;
     }
     [data-testid="stDownloadButton"] button:hover {
@@ -169,21 +190,126 @@ st.markdown("""
         transform: translateY(-1px);
     }
 
-    /* Ô tìm kiếm SGK nền trắng chữ đen rõ nét */
+    /* Ô nhập văn bản & nhãn trong vùng chính (bỏ viền đỏ khi focus) */
+    section[data-testid="stMain"] [data-testid="stTextInput"] div[data-baseweb="input"],
+    section[data-testid="stMain"] [data-testid="stTextInput"] div[data-baseweb="base-input"] {
+        background-color: #F8FAFC !important;
+        border: 1.5px solid #38BDF8 !important;
+        border-radius: 10px !important;
+        box-shadow: none !important;
+    }
     section[data-testid="stMain"] [data-testid="stTextInput"] input {
         background-color: #F8FAFC !important;
         color: #0F172A !important;
-        border: 1.5px solid #38BDF8 !important;
-        border-radius: 10px !important;
+        border: none !important;
+        font-size: 1.05rem !important;
+    }
+    section[data-testid="stMain"] label p {
+        color: #E2E8F0 !important;
+        font-weight: 600 !important;
+        font-size: 1.02rem !important;
     }
 
-    /* Hàng danh sách PDF dạng thẻ nằm ngang */
+    /* Thẻ khung viền (SGK & Câu hỏi Quiz) */
     section[data-testid="stMain"] [data-testid="stVerticalBlockBorderWrapper"] {
         background-color: #0E2A44 !important;
-        border: 1px solid rgba(56, 189, 248, 0.22) !important;
-        border-radius: 12px !important;
-        padding: 4px 10px !important;
-        margin-bottom: 10px !important;
+        border: 1px solid rgba(56, 189, 248, 0.24) !important;
+        border-radius: 14px !important;
+        padding: 16px 20px !important;
+        margin-bottom: 16px !important;
+    }
+
+    /* Ô TRI THỨC GỢI Ý (EXPANDER): Tone Navy-Vàng dịu mắt, chữ to rõ */
+    .quiz-hint-box {
+        display: inline-block;
+        max-width: 100%;
+        background-color: #0A2238;
+        border: 1px solid rgba(251, 191, 36, 0.5);
+        border-radius: 8px;
+        margin: 4px 0 12px 0;
+        overflow: hidden;
+    }
+    .quiz-hint-box[open] {
+        display: block;
+    }
+    .quiz-hint-box summary {
+        background-color: #133554;
+        color: #FDE68A;
+        font-weight: 600;
+        font-size: 0.9rem;
+        line-height: 1.3;
+        padding: 6px 12px;
+        cursor: pointer;
+        list-style: none;
+        user-select: none;
+    }
+    .quiz-hint-box summary::-webkit-details-marker {
+        display: none;
+    }
+    .quiz-hint-box summary::before {
+        content: "▸ ";
+        color: #FDE68A;
+        margin-right: 4px;
+    }
+    .quiz-hint-box[open] summary::before {
+        content: "▾ ";
+    }
+    .quiz-hint-box summary:hover {
+        background-color: #1A4469;
+    }
+    .quiz-hint-box[open] summary {
+        background-color: #163E63;
+        border-bottom: 1px solid rgba(251, 191, 36, 0.28);
+    }
+    .quiz-hint-content {
+        padding: 10px 14px;
+        color: #FEF3C7;
+        font-size: 1rem;
+        line-height: 1.6;
+        background-color: #0A2238;
+    }
+
+    /* Fix nền tối cho các st.expander khác (như mục xem bằng chứng trong Chat) */
+    [data-testid="stExpander"],
+    [data-testid="stExpander"] details {
+        background-color: #0A2238 !important;
+        border: 1px solid rgba(56, 189, 248, 0.35) !important;
+        border-radius: 10px !important;
+    }
+    [data-testid="stExpander"] summary,
+    [data-testid="stExpander"] summary:hover,
+    [data-testid="stExpander"] summary:focus,
+    [data-testid="stExpander"] details[open] > summary {
+        background-color: #133554 !important;
+        color: #F8FAFC !important;
+    }
+    [data-testid="stExpander"] summary p,
+    [data-testid="stExpander"] summary svg {
+        color: #F8FAFC !important;
+        fill: #F8FAFC !important;
+    }
+    [data-testid="stExpanderDetails"] {
+        background-color: #0A2238 !important;
+        color: #F1F5F9 !important;
+    }
+
+    /* Đáp án A, B, C, D: Chữ TO rõ, trắng sáng nổi bật trên nền Navy */
+    [data-testid="stRadio"] div[role="radiogroup"],
+    div[role="radiogroup"] {
+        gap: 12px !important;
+        margin-top: 6px !important;
+    }
+    label[data-baseweb="radio"] {
+        align-items: center !important;
+    }
+    label[data-baseweb="radio"] > div:last-child,
+    label[data-baseweb="radio"] > div:last-child *,
+    [data-testid="stRadio"] [data-testid="stMarkdownContainer"] p,
+    div[role="radiogroup"] label p {
+        color: #F8FAFC !important;
+        font-size: 1.28rem !important;
+        font-weight: 500 !important;
+        line-height: 1.6 !important;
     }
 
     /* Thẻ Kho tri thức hiện có */
@@ -207,7 +333,7 @@ st.markdown("""
         line-height: 1.2;
     }
     .knowledge-sub {
-        font-size: 0.78rem;
+        font-size: 0.8rem;
         color: #CBD5E1 !important;
         margin-top: 4px;
     }
@@ -226,24 +352,25 @@ st.markdown("""
         margin-top: 14px;
     }
 
-    /* Giao diện Kho học liệu SGK */
+    /* Tiêu đề trang SGK & Quiz: CHỮ TO RÕ */
     .sgk-header {
-        margin-bottom: 1.1rem;
-        padding-bottom: 0.8rem;
-        border-bottom: 1px solid rgba(56, 189, 248, 0.2);
+        margin-bottom: 1.2rem;
+        padding-bottom: 0.9rem;
+        border-bottom: 1px solid rgba(56, 189, 248, 0.22);
     }
     .sgk-header h2 {
         color: #FFFFFF;
-        margin: 0 0 6px 0;
-        font-size: 1.65rem;
+        margin: 0 0 8px 0;
+        font-size: 1.85rem;
     }
     .sgk-header p {
-        color: #94A3B8;
+        color: #CBD5E1;
         margin: 0;
-        font-size: 0.96rem;
+        font-size: 1.08rem;
+        line-height: 1.55;
     }
     .sgk-row-title {
-        font-size: 1.06rem;
+        font-size: 1.15rem;
         font-weight: 700;
         color: #FFFFFF;
         margin-bottom: 4px;
@@ -256,17 +383,200 @@ st.markdown("""
         background-color: rgba(56, 189, 248, 0.18);
         color: #38BDF8;
         border: 1px solid rgba(56, 189, 248, 0.45);
-        font-size: 0.78rem;
+        font-size: 0.85rem;
         font-weight: 700;
-        padding: 2px 9px;
+        padding: 3px 10px;
         border-radius: 999px;
     }
     .sgk-row-meta {
-        font-size: 0.84rem;
+        font-size: 0.92rem;
         color: #94A3B8;
     }
 
-    /* Khung tin nhắn chat trên nền Navy: CHỮ TO, DỄ ĐỌC */
+    /* Hộp câu hỏi & kết quả Quiz: FONT CHỮ TO RÕ */
+    .quiz-topic-tag {
+        display: inline-block;
+        background-color: rgba(56, 189, 248, 0.16);
+        color: #7DD3FC;
+        border: 1px solid rgba(56, 189, 248, 0.38);
+        font-size: 0.9rem;
+        font-weight: 600;
+        padding: 3px 12px;
+        border-radius: 999px;
+        margin-bottom: 10px;
+    }
+    .quiz-q-title {
+        font-size: 1.32rem;
+        font-weight: 700;
+        color: #FFFFFF;
+        margin-bottom: 12px;
+        line-height: 1.6;
+    }
+    .quiz-stats-bar {
+        background: linear-gradient(135deg, #0E2A44 0%, #143A5E 100%);
+        border: 1px solid rgba(56, 189, 248, 0.45);
+        border-radius: 12px;
+        padding: 14px 20px;
+        margin-bottom: 16px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 12px;
+        color: #E2E8F0;
+        font-size: 1.1rem;
+    }
+    .quiz-stats-bar b {
+        color: #38BDF8;
+    }
+    .quiz-result-ok {
+        background-color: rgba(16, 185, 129, 0.16);
+        border-left: 4px solid #10B981;
+        padding: 14px 18px;
+        border-radius: 10px;
+        margin-top: 12px;
+        color: #ECFDF5;
+        font-size: 1.15rem;
+        line-height: 1.65;
+    }
+    .quiz-result-err {
+        background-color: rgba(239, 68, 68, 0.16);
+        border-left: 4px solid #EF4444;
+        padding: 14px 18px;
+        border-radius: 10px;
+        margin-top: 12px;
+        color: #FEF2F2;
+        font-size: 1.15rem;
+        line-height: 1.65;
+    }
+
+    /* ======================================================
+       KHUNG CHATBOT NỔI DẠNG MESSENGER (THU NHỎ ICON <-> PHÓNG TO BOX)
+       ====================================================== */
+    /* Bong bóng icon tròn khi thu nhỏ ở góc dưới bên phải */
+    .st-key-quiz_mess_fab {
+        position: fixed !important;
+        bottom: 26px !important;
+        right: 28px !important;
+        width: auto !important;
+        z-index: 99999 !important;
+    }
+    .st-key-quiz_mess_fab button {
+        width: 62px !important;
+        height: 62px !important;
+        min-width: 62px !important;
+        min-height: 62px !important;
+        border-radius: 50% !important;
+        padding: 0 !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        background: linear-gradient(135deg, #0284C7 0%, #38BDF8 100%) !important;
+        border: 2.5px solid #BAE6FD !important;
+        box-shadow: 0 8px 26px rgba(56, 189, 248, 0.55) !important;
+        transition: transform 0.2s ease, box-shadow 0.2s ease !important;
+    }
+    .st-key-quiz_mess_fab button:hover {
+        transform: scale(1.08) !important;
+        box-shadow: 0 10px 30px rgba(56, 189, 248, 0.72) !important;
+        background: linear-gradient(135deg, #0369A1 0%, #7DD3FC 100%) !important;
+    }
+    .st-key-quiz_mess_fab button p {
+        font-size: 1.75rem !important;
+        line-height: 1 !important;
+        margin: 0 !important;
+        color: #FFFFFF !important;
+    }
+
+    /* Cửa sổ popup Messenger khi phóng to */
+    .st-key-quiz_mess_popup {
+        position: fixed !important;
+        bottom: 22px !important;
+        right: 26px !important;
+        width: 420px !important;
+        max-width: calc(100vw - 28px) !important;
+        z-index: 99999 !important;
+        background-color: #0B2239 !important;
+        border: 1.5px solid #38BDF8 !important;
+        border-radius: 16px !important;
+        box-shadow: 0 16px 46px rgba(0, 0, 0, 0.78) !important;
+        padding: 12px 14px 10px 14px !important;
+        gap: 0.45rem !important;
+    }
+    .mess-header-info {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 2px 0;
+    }
+    .mess-avatar {
+        width: 38px;
+        height: 38px;
+        border-radius: 50%;
+        background: linear-gradient(135deg, #0284C7, #38BDF8);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.25rem;
+        flex-shrink: 0;
+    }
+    .mess-title {
+        font-size: 1.05rem;
+        font-weight: 700;
+        color: #FFFFFF;
+        line-height: 1.2;
+    }
+    .mess-status {
+        font-size: 0.8rem;
+        color: #34D399;
+        margin-top: 2px;
+    }
+    .mess-divider {
+        height: 1px;
+        background: rgba(56, 189, 248, 0.25);
+        margin: 4px 0 6px 0;
+    }
+    /* Nút Thu nhỏ (−) & Đóng (✕) trên thanh tiêu đề Messenger */
+    .st-key-quiz_mess_popup .stButton button {
+        padding: 0.2rem 0.4rem !important;
+        min-height: 34px !important;
+        border-radius: 8px !important;
+    }
+    .st-key-quiz_mess_popup .stButton button p {
+        font-size: 1.15rem !important;
+        font-weight: 800 !important;
+        line-height: 1 !important;
+    }
+    /* Tin nhắn trong cửa sổ Messenger */
+    .st-key-quiz_mess_popup [data-testid="stChatMessage"] {
+        background-color: #133452 !important;
+        border: 1px solid rgba(56, 189, 248, 0.22) !important;
+        border-radius: 14px !important;
+        padding: 0.65rem 0.9rem !important;
+        margin-bottom: 0.55rem !important;
+    }
+    .st-key-quiz_mess_popup [data-testid="stChatMessage"] [data-testid="stMarkdownContainer"] p,
+    .st-key-quiz_mess_popup [data-testid="stChatMessage"] [data-testid="stMarkdownContainer"] li {
+        font-size: 1.02rem !important;
+        line-height: 1.55 !important;
+        color: #F8FAFC !important;
+    }
+    .st-key-quiz_mess_popup [data-testid="stFormSubmitButton"] button {
+        background-color: #38BDF8 !important;
+        border: 1.5px solid #7DD3FC !important;
+        border-radius: 10px !important;
+        min-height: 42px !important;
+    }
+    .st-key-quiz_mess_popup [data-testid="stFormSubmitButton"] button p {
+        color: #051320 !important;
+        font-weight: 800 !important;
+        font-size: 1.1rem !important;
+    }
+    .st-key-quiz_mess_popup [data-testid="stFormSubmitButton"] button:hover {
+        background-color: #7DD3FC !important;
+    }
+
+    /* Khung tin nhắn chat chính trên nền Navy: CHỮ TO, DỄ ĐỌC */
     [data-testid="stChatMessage"] {
         background-color: #0E2A44;
         border: 1px solid rgba(56, 189, 248, 0.18);
@@ -278,11 +588,11 @@ st.markdown("""
     [data-testid="stChatMessage"] [data-testid="stMarkdownContainer"] p,
     [data-testid="stChatMessage"] [data-testid="stMarkdownContainer"] li {
         color: #F8FAFC !important;
-        font-size: 1.15rem !important;
+        font-size: 1.18rem !important;
         line-height: 1.65 !important;
     }
     [data-testid="stChatMessage"] .katex {
-        font-size: 1.18rem !important;
+        font-size: 1.2rem !important;
         color: #F8FAFC !important;
     }
 
@@ -298,12 +608,12 @@ st.markdown("""
     [data-testid="stChatInput"] textarea {
         color: #0F172A !important;
         caret-color: #0F172A !important;
-        font-size: 1.1rem !important;
+        font-size: 1.12rem !important;
         line-height: 1.5 !important;
     }
     [data-testid="stChatInput"] textarea::placeholder {
         color: #64748B !important;
-        font-size: 1.1rem !important;
+        font-size: 1.12rem !important;
     }
     [data-testid="stChatInput"] svg {
         color: #0C2D48 !important;
@@ -313,14 +623,20 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 # ==========================================
-# 2. QUÉT THƯ MỤC PDF & SẮP XẾP TĂNG DẦN TỪ LỚP 6 -> 12
+# 2. QUÉT THƯ MỤC PDF & TỰ ĐỘNG NẠP FILE EXCEL TRẮC NGHIỆM
 # ==========================================
 THU_MUC_PDF = "tai_lieu_pdf"
+TEN_EXCEL_UU_TIEN = [
+    "quiz_vat_ly.xlsx",
+    "Lý-Data.xlsx",
+    "Lý cho hệ thống trắc nghiệm.xlsx",
+    "Ly-Data.xlsx"
+]
 
 
-def lay_so_lop(ten_file):
-    """Tự động nhận diện số lớp 6..12 trong tên file để xếp đúng thứ tự tăng dần."""
-    khop = re.search(r"(?<!\d)(1[0-2]|[6-9])(?!\d)", ten_file)
+def lay_so_lop(van_ban):
+    """Nhận diện số lớp 6..12 trong tên file hoặc giá trị cột Lớp."""
+    khop = re.search(r"(?<!\d)(1[0-2]|[6-9])(?!\d)", str(van_ban))
     return int(khop.group(1)) if khop else 99
 
 
@@ -341,13 +657,156 @@ def lay_danh_sach_pdf(thu_muc=THU_MUC_PDF):
                 "dung_luong_mb": dung_luong_mb,
                 "lop": so_lop
             })
-    # Xếp tăng dần theo lớp: 6 -> 7 -> 8 -> 9 -> 10 -> 11 -> 12 (file không ghi lớp xếp cuối)
     ds.sort(key=lambda x: (x["lop"], x["ten_file"].lower()))
     return ds
 
 
+def tim_file_excel_quiz():
+    """Ưu tiên tìm quiz_vat_ly.xlsx / Lý-Data.xlsx; nếu đổi tên khác vẫn tự tìm file .xlsx lớn nhất."""
+    for ten in TEN_EXCEL_UU_TIEN:
+        if os.path.exists(ten):
+            return ten
+
+    cac_file_excel = [
+        f for f in os.listdir(".")
+        if f.lower().endswith((".xlsx", ".xls")) and not f.startswith("~$")
+    ]
+    if cac_file_excel:
+        cac_file_excel.sort(key=lambda x: os.path.getsize(x), reverse=True)
+        return cac_file_excel[0]
+    return None
+
+
+def tach_cac_phuong_an(chuoi_phuong_an):
+    """Tách chuỗi các phương án A, B, C, D từ Excel."""
+    s = str(chuoi_phuong_an).strip()
+    if "\n" in s:
+        return [p.strip().rstrip(";") for p in re.split(r"\r?\n+", s) if p.strip()]
+    if ";" in s:
+        return [p.strip().rstrip(";") for p in re.split(r";\s*(?=[A-E]\.)", s) if p.strip()]
+    return [p.strip().rstrip(";") for p in re.split(r"\s+(?=[B-E]\.\s)", s) if p.strip()]
+
+
+def xac_dinh_chu_cai_dung(dap_an_raw, ds_lua_chon):
+    """Xác định chữ cái đáp án đúng (A/B/C/D), xử lý cả ô ghi thiếu chữ cái đầu."""
+    s = str(dap_an_raw).strip()
+    if not s:
+        return ""
+    dau = s[0].upper()
+    if dau in ["A", "B", "C", "D", "E"]:
+        return dau
+
+    noi_dung_sach = re.sub(r"^[\.\-\:\s]+", "", s).lower()
+    for opt in ds_lua_chon:
+        opt_noi_dung = re.sub(r"^[A-E]\.\s*", "", opt).strip().lower()
+        if noi_dung_sach and noi_dung_sach == opt_noi_dung:
+            return opt.strip()[0].upper()
+    return ""
+
+
+def chuyen_link_anh_drive(url_raw):
+    """Chuyển link Google Drive thành link ảnh hiển thị và link mở gốc."""
+    if pd.isna(url_raw):
+        return None, None
+    s = str(url_raw).strip()
+    if not s.startswith("http"):
+        return None, None
+    khop = re.search(r"/file/d/([a-zA-Z0-9_-]+)", s)
+    if khop:
+        file_id = khop.group(1)
+        return f"https://drive.google.com/thumbnail?id={file_id}&sz=w800", s
+    return None, s
+
+
+@st.cache_resource
+def doc_ngan_hang_quiz_cached(duong_dan_excel):
+    """Đọc file Excel và chuyển toàn bộ thành ngân hàng câu hỏi trắc nghiệm."""
+    try:
+        df = pd.read_excel(duong_dan_excel)
+    except Exception as e:
+        return [], f"Không đọc được file `{duong_dan_excel}`: {e}"
+
+    cot_bat_buoc = ["Lớp", "Câu hỏi", "Các phương án", "Đáp án đúng"]
+    thieu_cot = [c for c in cot_bat_buoc if c not in df.columns]
+    if thieu_cot:
+        return [], f"File `{duong_dan_excel}` thiếu cột: {', '.join(thieu_cot)}"
+
+    df_hop_le = df[
+        df["Lớp"].notna() & df["Câu hỏi"].notna() & df["Các phương án"].notna() & df["Đáp án đúng"].notna()
+    ].copy()
+
+    ds_cau_hoi = []
+    for stt, (_, row) in enumerate(df_hop_le.iterrows(), start=1):
+        so_lop = lay_so_lop(row["Lớp"])
+        if so_lop == 99:
+            continue
+
+        lua_chon = tach_cac_phuong_an(row["Các phương án"])
+        if len(lua_chon) < 2:
+            continue
+
+        chu_cai_dung = xac_dinh_chu_cai_dung(row["Đáp án đúng"], lua_chon)
+        if not chu_cai_dung:
+            continue
+
+        chu_de = str(row["Chủ đề"]).strip() if "Chủ đề" in df.columns and pd.notna(row["Chủ đề"]) else "Chung"
+        giai_thich = (
+            str(row["Giải thích ngắn"]).strip()
+            if "Giải thích ngắn" in df.columns and pd.notna(row["Giải thích ngắn"])
+            else ""
+        )
+        tri_thuc_goi_y = (
+            str(row["Tri thức gợi ý"]).strip()
+            if "Tri thức gợi ý" in df.columns and pd.notna(row["Tri thức gợi ý"])
+            else ""
+        )
+        if not tri_thuc_goi_y:
+            if "Vùng hoặc đối tượng liên quan" in df.columns and pd.notna(row["Vùng hoặc đối tượng liên quan"]):
+                tri_thuc_goi_y = f"Chú ý quan sát các đối tượng liên quan: {str(row['Vùng hoặc đối tượng liên quan']).strip()}."
+            else:
+                tri_thuc_goi_y = f"Ôn lại kiến thức trọng tâm trong chủ đề **{chu_de}** (Lớp {so_lop})."
+
+        ten_nguon = str(row["Tên nguồn"]).strip() if "Tên nguồn" in df.columns and pd.notna(row["Tên nguồn"]) else ""
+        trang_nguon = (
+            str(row["Trang hoặc URL nguồn"]).strip()
+            if "Trang hoặc URL nguồn" in df.columns and pd.notna(row["Trang hoặc URL nguồn"])
+            else ""
+        )
+        nguon_day_du = " - ".join([x for x in [ten_nguon, trang_nguon] if x])
+
+        url_anh_nhung, url_drive_goc = (
+            chuyen_link_anh_drive(row["Thư mục ảnh trên Drive"])
+            if "Thư mục ảnh trên Drive" in df.columns
+            else (None, None)
+        )
+
+        ds_cau_hoi.append({
+            "id": stt,
+            "lop": so_lop,
+            "chu_de": chu_de,
+            "cau_hoi": str(row["Câu hỏi"]).strip(),
+            "lua_chon": lua_chon,
+            "dap_an_dung": chu_cai_dung,
+            "dap_an_day_du": str(row["Đáp án đúng"]).strip(),
+            "giai_thich": giai_thich,
+            "goi_y": tri_thuc_goi_y,
+            "nguon": nguon_day_du,
+            "anh_url": url_anh_nhung,
+            "drive_url": url_drive_goc
+        })
+
+    return ds_cau_hoi, None
+
+
+duong_dan_excel = tim_file_excel_quiz()
+if duong_dan_excel:
+    ngan_hang_quiz, loi_nap_excel = doc_ngan_hang_quiz_cached(duong_dan_excel)
+else:
+    ngan_hang_quiz, loi_nap_excel = [], "Chưa tìm thấy file Excel câu hỏi (`quiz_vat_ly.xlsx`) trong thư mục dự án."
+
+
 # ==========================================
-# 3. NẠP API KEY VÀ KHO TRI THỨC
+# 3. NẠP API KEY VÀ KHO TRI THỨC RAG
 # ==========================================
 load_dotenv()
 api_key = os.getenv("GEMINI_API_KEY")
@@ -468,6 +927,61 @@ def goi_gemini_stream(noi_dung_gui):
     yield "Máy chủ Gemini đang bận tạm thời, bạn thử gửi lại sau vài giây nhé."
 
 
+def tao_prompt_mess_quiz(cau_hoi_user, lop_hien_tai, ds_hien_thi, lich_su_mess):
+    """Tạo prompt cho khung chat nhanh, tự nhận diện nếu học sinh hỏi theo số câu (vd: 'câu 5')."""
+    cac_so_cau = re.findall(r"câu(?:\s+số)?\s*(\d+)", cau_hoi_user.lower())
+    ngu_canh_cau_quiz = []
+    tu_khoa_them = ""
+
+    for so_str in cac_so_cau[:2]:
+        so_int = int(so_str)
+        if 1 <= so_int <= len(ds_hien_thi):
+            q = ds_hien_thi[so_int - 1]
+            opts = "\n".join(q["lua_chon"])
+            ngu_canh_cau_quiz.append(
+                f"--- Câu {so_int} (Lớp {lop_hien_tai} - Chủ đề: {q['chu_de']}) ---\n"
+                f"Đề bài: {q['cau_hoi']}\n"
+                f"Các phương án:\n{opts}\n"
+                f"Đáp án đúng: {q['dap_an_day_du']}\n"
+                f"Tri thức gợi ý: {q['goi_y']}\n"
+                f"Giải thích ngắn: {q['giai_thich']}\n"
+                f"Nguồn: {q['nguon']}"
+            )
+            tu_khoa_them += f" {q['cau_hoi']} {q['chu_de']}"
+
+    top_sgk = tim_kiem_bm25(f"Lớp {lop_hien_tai} {cau_hoi_user} {tu_khoa_them}", top_k=4)
+    tai_lieu_sgk = "\n\n".join(
+        f"[{kho_tri_thuc[idx]['nguon']} - {kho_tri_thuc[idx]['trang']}]\n{kho_tri_thuc[idx]['noi_dung']}"
+        for _, idx in top_sgk
+    ) if top_sgk else "Không có đoạn trích SGK trực tiếp."
+
+    lich_su_gan = "\n".join(
+        f"{'Học sinh' if m['role'] == 'user' else 'Trợ lý'}: {m['content']}"
+        for m in lich_su_mess[-4:]
+    ) or "Chưa có tin nhắn trước đó."
+
+    phan_cau_quiz = "\n\n".join(ngu_canh_cau_quiz) if ngu_canh_cau_quiz else "Học sinh không chỉ đích danh số câu cụ thể."
+
+    return f"""Bạn là trợ lý Vật lý đang hỗ trợ trực tiếp trong khung chat nhanh của trang Ôn tập Trắc nghiệm Lớp {lop_hien_tai}.
+
+QUY TẮC BẮT BUỘC:
+1. PHẠM VI: Chỉ trả lời kiến thức, công thức và giải thích bài tập Vật lý (bao gồm phần Vật lý trong KHTN). Nếu câu hỏi hoàn toàn không liên quan đến Vật lý và không hỏi về câu trắc nghiệm đang làm, chỉ trả lời đúng 4 chữ: Không có dữ liệu.
+2. CÁCH TRẢ LỜI: Trả lời ngắn gọn, thân thiện, dễ hiểu như giáo viên kèm trực tiếp, dùng LaTeX `$...$` cho công thức.
+3. Nếu học sinh hỏi về một câu cụ thể (ví dụ "câu 5"), hãy dựa vào dữ liệu Câu hỏi đang mở bên dưới để giải thích rõ bản chất vì sao chọn đáp án đúng và các phương án khác sai ở đâu.
+
+Lịch sử chat gần nhất:
+{lich_su_gan}
+
+Thông tin câu trắc nghiệm học sinh đang hỏi tới:
+{phan_cau_quiz}
+
+Tài liệu SGK tham khảo:
+{tai_lieu_sgk}
+
+Tin nhắn hiện tại của học sinh: {cau_hoi_user}
+"""
+
+
 def rut_gon_tieu_de(van_ban, gioi_han=26):
     van_ban_sach = " ".join(van_ban.split())
     if len(van_ban_sach) > gioi_han:
@@ -485,7 +999,25 @@ if "current_chat_id" not in st.session_state:
     st.session_state.current_chat_id = None
 
 if "active_view" not in st.session_state:
-    st.session_state.active_view = "chat"  # "chat" hoặc "sgk"
+    st.session_state.active_view = "chat"  # "chat", "quiz", hoặc "sgk"
+
+if "quiz_menu_open" not in st.session_state:
+    st.session_state.quiz_menu_open = False
+
+if "selected_quiz_grade" not in st.session_state:
+    st.session_state.selected_quiz_grade = None
+
+if "quiz_reset_version" not in st.session_state:
+    st.session_state.quiz_reset_version = {}
+
+if "mess_chat_open" not in st.session_state:
+    st.session_state.mess_chat_open = False
+
+if "quiz_mess_chats" not in st.session_state:
+    st.session_state.quiz_mess_chats = {}
+
+if "quiz_mess_pending" not in st.session_state:
+    st.session_state.quiz_mess_pending = {}
 
 ATOM_SVG_SMALL = (
     '<svg width="28" height="28" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">'
@@ -545,6 +1077,37 @@ with st.sidebar:
 
     st.markdown("<div style='height:8px;'></div>", unsafe_allow_html=True)
 
+    # Nút Luyện tập Trắc nghiệm: Bấm để xổ ra danh sách Lớp 6 -> 12 ngay bên dưới
+    mui_ten = "▾" if st.session_state.quiz_menu_open else "▸"
+    if st.button(
+        f"🎯  Luyện tập Trắc nghiệm  {mui_ten}",
+        key="btn_toggle_quiz_menu",
+        width="stretch",
+        type="primary" if (st.session_state.active_view == "quiz" and not st.session_state.quiz_menu_open) else "secondary"
+    ):
+        st.session_state.quiz_menu_open = not st.session_state.quiz_menu_open
+        st.rerun()
+
+    if st.session_state.quiz_menu_open:
+        for lop in [6, 7, 8, 9, 10, 11, 12]:
+            so_cau_lop = sum(1 for q in ngan_hang_quiz if q["lop"] == lop)
+            dang_chon_lop = (
+                st.session_state.active_view == "quiz"
+                and st.session_state.selected_quiz_grade == lop
+            )
+            _, col_sub = st.columns([0.12, 0.88])
+            with col_sub:
+                nhan_lop = f"📘 Lớp {lop} ({so_cau_lop} câu)" if so_cau_lop > 0 else f"📘 Lớp {lop}"
+                if st.button(
+                    nhan_lop,
+                    key=f"sidebar_quiz_lop_{lop}",
+                    width="stretch",
+                    type="primary" if dang_chon_lop else "secondary"
+                ):
+                    st.session_state.selected_quiz_grade = lop
+                    st.session_state.active_view = "quiz"
+                    st.rerun()
+
     # Nút mở Kho học liệu SGK
     if st.button(
         "📖  Kho học liệu SGK",
@@ -564,20 +1127,273 @@ with st.sidebar:
         f'<div class="knowledge-card">'
         f'<div class="knowledge-label">KHO TRI THỨC HIỆN CÓ</div>'
         f'<div class="knowledge-num">{len(kho_tri_thuc)}</div>'
-        f'<div class="knowledge-sub">Đoạn SGK và Excel</div>'
+        f'<div class="knowledge-sub">Đoạn SGK & {len(ngan_hang_quiz)} câu Quiz</div>'
         f'</div>',
         unsafe_allow_html=True
     )
 
 # ==========================================
-# 5. HIỂN THỊ KHO HỌC LIỆU SGK (XẾP DỌC LỚP 6 -> 12, CHỈ TẢI PDF)
+# 5. CHẾ ĐỘ ÔN TẬP TRẮC NGHIỆM TOÀN BỘ THEO KHỐI LỚP (6 -> 12) + CHATBOT MESSENGER NỔI
 # ==========================================
-if st.session_state.active_view == "sgk":
+if st.session_state.active_view == "quiz":
+    lop_hien_tai = st.session_state.selected_quiz_grade
+
+    col_back, _ = st.columns([1.6, 5])
+    with col_back:
+        if st.button("← Quay lại trò chuyện", width="stretch", key="back_from_quiz"):
+            st.session_state.active_view = "chat"
+            st.rerun()
+
+    if loi_nap_excel:
+        st.error(loi_nap_excel)
+    elif lop_hien_tai is None:
+        st.info("👈 Hãy chọn một khối lớp (**Lớp 6 → Lớp 12**) ở mục **🎯 Luyện tập Trắc nghiệm** bên thanh trái để hiện toàn bộ câu hỏi ôn tập.")
+    else:
+        cau_cua_lop = [q for q in ngan_hang_quiz if q["lop"] == lop_hien_tai]
+        mon_hoc = "Khoa học tự nhiên (Phần Vật lý)" if lop_hien_tai <= 9 else "Vật lí"
+
+        st.markdown(
+            f'<div class="sgk-header">'
+            f'<h2>🎯 Ôn tập Trắc nghiệm Lớp {lop_hien_tai} — {mon_hoc}</h2>'
+            f'<p>Tổng cộng <b>{len(cau_cua_lop)} câu hỏi</b>. Chọn đáp án ở từng câu để xem ngay kết quả và giải thích ngắn; bấm <b>💡 Tri thức gợi ý</b> nếu cần trợ giúp, hoặc bấm icon <b>💬</b> ở góc dưới bên phải để hỏi nhanh AI.</p>'
+            f'</div>',
+            unsafe_allow_html=True
+        )
+
+        if not cau_cua_lop:
+            st.warning(f"Chưa có câu hỏi nào cho **Lớp {lop_hien_tai}** trong file Excel hiện tại.")
+        else:
+            ds_chu_de = ["Tất cả chủ đề"] + sorted(list({q["chu_de"] for q in cau_cua_lop if q["chu_de"]}))
+            c_loc, c_reset = st.columns([4.2, 1.4], vertical_alignment="bottom")
+            with c_loc:
+                chu_de_loc = st.selectbox(
+                    "Lọc nhanh theo chủ đề (mặc định hiển thị tất cả câu hỏi của lớp)",
+                    options=ds_chu_de,
+                    key=f"filter_topic_lop_{lop_hien_tai}"
+                )
+            with c_reset:
+                if st.button("🔄 Làm lại lớp này", width="stretch", key=f"reset_lop_{lop_hien_tai}"):
+                    ver_cu = st.session_state.quiz_reset_version.get(lop_hien_tai, 0)
+                    st.session_state.quiz_reset_version[lop_hien_tai] = ver_cu + 1
+                    st.rerun()
+
+            ds_hien_thi = (
+                cau_cua_lop
+                if chu_de_loc == "Tất cả chủ đề"
+                else [q for q in cau_cua_lop if q["chu_de"] == chu_de_loc]
+            )
+
+            ver = st.session_state.quiz_reset_version.get(lop_hien_tai, 0)
+
+            da_lam = 0
+            so_dung = 0
+            for q in ds_hien_thi:
+                val = st.session_state.get(f"q_{lop_hien_tai}_{ver}_{q['id']}")
+                if val is not None:
+                    da_lam += 1
+                    if val.strip()[0].upper() == q["dap_an_dung"]:
+                        so_dung += 1
+
+            ti_le = f"{(so_dung / da_lam * 100):.0f}%" if da_lam > 0 else "0%"
+            st.markdown(
+                f'<div class="quiz-stats-bar">'
+                f'<span>📋 Hiển thị: <b>{len(ds_hien_thi)} câu</b></span>'
+                f'<span>✍️ Đã trả lời: <b>{da_lam}/{len(ds_hien_thi)}</b></span>'
+                f'<span>✅ Trả lời đúng: <b>{so_dung}/{da_lam}</b> ({ti_le})</span>'
+                f'</div>',
+                unsafe_allow_html=True
+            )
+
+            # Hiển thị toàn bộ câu hỏi của khối lớp
+            for idx, q in enumerate(ds_hien_thi, start=1):
+                with st.container(border=True):
+                    st.markdown(
+                        f'<span class="quiz-topic-tag">Lớp {lop_hien_tai} • {html.escape(q["chu_de"])}</span>'
+                        f'<div class="quiz-q-title">Câu {idx}: {html.escape(q["cau_hoi"])}</div>',
+                        unsafe_allow_html=True
+                    )
+
+                    if q.get("anh_url"):
+                        st.markdown(
+                            f'<div style="margin: 6px 0 8px 0;">'
+                            f'<img src="{q["anh_url"]}" loading="lazy" '
+                            f'style="max-width: 460px; max-height: 340px; width: auto; border-radius: 10px; '
+                            f'border: 1px solid rgba(56,189,248,0.35); background: #FFFFFF;" />'
+                            f'</div>',
+                            unsafe_allow_html=True
+                        )
+                    if q.get("drive_url"):
+                        st.markdown(
+                            f'<div style="margin-bottom:8px;"><a href="{q["drive_url"]}" target="_blank" '
+                            f'style="color:#7DD3FC; font-size:0.95rem; text-decoration:none;">'
+                            f'🖼️ Mở ảnh gốc trên Google Drive</a></div>',
+                            unsafe_allow_html=True
+                        )
+
+                    # Ô Tri thức gợi ý
+                    goi_y_sach = html.escape(q["goi_y"]).replace("\n", "<br>")
+                    goi_y_sach = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", goi_y_sach)
+                    st.markdown(
+                        f'<details class="quiz-hint-box">'
+                        f'<summary>💡 Tri thức gợi ý (nhấn để xem gợi ý)</summary>'
+                        f'<div class="quiz-hint-content">{goi_y_sach}</div>'
+                        f'</details>',
+                        unsafe_allow_html=True
+                    )
+
+                    lua_chon_user = st.radio(
+                        label=f"Chọn đáp án câu {idx}",
+                        options=q["lua_chon"],
+                        index=None,
+                        key=f"q_{lop_hien_tai}_{ver}_{q['id']}",
+                        label_visibility="collapsed"
+                    )
+
+                    if lua_chon_user is not None:
+                        chu_cai_user = lua_chon_user.strip()[0].upper()
+                        la_dung = (chu_cai_user == q["dap_an_dung"])
+                        giai_thich_html = (
+                            f'<br><b>Giải thích ngắn:</b> {html.escape(q["giai_thich"])}'
+                            if q.get("giai_thich")
+                            else ""
+                        )
+                        nguon_html = (
+                            f'<br><span style="font-size:0.95rem; opacity:0.9;">📖 Nguồn: {html.escape(q["nguon"])}</span>'
+                            if q.get("nguon")
+                            else ""
+                        )
+
+                        if la_dung:
+                            st.markdown(
+                                f'<div class="quiz-result-ok">'
+                                f'<b>✅ Chính xác!</b><br>'
+                                f'<b>Đáp án đúng:</b> {html.escape(q["dap_an_day_du"])}'
+                                f'{giai_thich_html}{nguon_html}'
+                                f'</div>',
+                                unsafe_allow_html=True
+                            )
+                        else:
+                            st.markdown(
+                                f'<div class="quiz-result-err">'
+                                f'<b>❌ Chưa đúng</b> (Bạn vừa chọn: <b>{chu_cai_user}</b>)<br>'
+                                f'<b>Đáp án đúng:</b> {html.escape(q["dap_an_day_du"])}'
+                                f'{giai_thich_html}{nguon_html}'
+                                f'</div>',
+                                unsafe_allow_html=True
+                            )
+
+            # Chừa khoảng trống cuối trang để icon Messenger nổi không che câu cuối
+            st.markdown("<div style='height: 95px;'></div>", unsafe_allow_html=True)
+
+            # ------------------------------------------------------
+            # KHUNG CHATBOT NỔI DẠNG MESSENGER (THU NHỎ ICON <-> PHÓNG TO BOX)
+            # ------------------------------------------------------
+            if lop_hien_tai not in st.session_state.quiz_mess_chats:
+                st.session_state.quiz_mess_chats[lop_hien_tai] = []
+            ds_mess = st.session_state.quiz_mess_chats[lop_hien_tai]
+            cau_dang_cho = st.session_state.quiz_mess_pending.get(lop_hien_tai)
+
+            if not st.session_state.mess_chat_open:
+                # Dạng thu nhỏ thành icon tròn nổi ở góc phải (bấm để phóng to thành box chat)
+                with st.container(key="quiz_mess_fab"):
+                    if st.button("💬", key="btn_open_mess_fab", help=f"Mở khung chat nhanh AI (Lớp {lop_hien_tai})"):
+                        st.session_state.mess_chat_open = True
+                        st.rerun()
+            else:
+                with st.container(key="quiz_mess_popup"):
+                    # Thanh tiêu đề kiểu Messenger: Dấu − (thu nhỏ thành icon) và ✕ (đóng & làm mới)
+                    m_info, m_min, m_close = st.columns([4.2, 0.9, 0.9], gap="small", vertical_alignment="center")
+                    with m_info:
+                        st.markdown(
+                            f'<div class="mess-header-info">'
+                            f'<div class="mess-avatar">⚛️</div>'
+                            f'<div>'
+                            f'<div class="mess-title">PHYSICAL AI • Lớp {lop_hien_tai}</div>'
+                            f'<div class="mess-status">● Sẵn sàng giải đáp thắc mắc</div>'
+                            f'</div>'
+                            f'</div>',
+                            unsafe_allow_html=True
+                        )
+                    with m_min:
+                        if st.button("−", key="btn_min_mess", width="stretch", help="Thu nhỏ thành icon (vẫn giữ tin nhắn)"):
+                            st.session_state.mess_chat_open = False
+                            st.rerun()
+                    with m_close:
+                        if st.button("✕", key="btn_close_mess", width="stretch", help="Đóng và làm mới đoạn chat"):
+                            st.session_state.quiz_mess_chats[lop_hien_tai] = []
+                            st.session_state.quiz_mess_pending[lop_hien_tai] = None
+                            st.session_state.mess_chat_open = False
+                            st.rerun()
+
+                    st.markdown('<div class="mess-divider"></div>', unsafe_allow_html=True)
+
+                    # Vùng tin nhắn cuộn độc lập
+                    cho_ai_tra_loi = None
+                    with st.container(height=340, border=False):
+                        if not ds_mess:
+                            with st.chat_message("assistant", avatar="⚛️"):
+                                st.markdown(
+                                    f"Chào bạn! Đang ôn bài **Lớp {lop_hien_tai}** gặp câu nào khó cứ nhắn mình nhé "
+                                    f"(ví dụ: *\"Giải thích chi tiết câu 3\"* hoặc hỏi bất kỳ công thức Vật lý nào)."
+                                )
+                        else:
+                            for msg in ds_mess:
+                                avatar = "🎓" if msg["role"] == "user" else "⚛️"
+                                with st.chat_message(msg["role"], avatar=avatar):
+                                    st.markdown(msg["content"])
+
+                        # Nếu vừa gửi câu hỏi: hiện ngay bong bóng AI báo "Đang suy nghĩ câu trả lời..."
+                        if cau_dang_cho:
+                            with st.chat_message("assistant", avatar="⚛️"):
+                                cho_ai_tra_loi = st.empty()
+                                cho_ai_tra_loi.markdown("⏳ *Đang suy nghĩ câu trả lời...*")
+
+                    # Thanh nhập tin nhắn ở đáy khung Messenger (đã ẩn dòng chữ Press Enter)
+                    with st.form(key=f"mess_form_{lop_hien_tai}", clear_on_submit=True, border=False):
+                        col_in, col_send = st.columns([4.3, 1], gap="small")
+                        with col_in:
+                            cau_hoi_mess = st.text_input(
+                                "Tin nhắn hỏi nhanh",
+                                placeholder="Nhập câu hỏi (vd: Giải thích câu 5)...",
+                                label_visibility="collapsed"
+                            )
+                        with col_send:
+                            nut_gui_mess = st.form_submit_button("➤", width="stretch")
+
+                    # Bước 1: Khi người dùng bấm gửi -> hiện câu hỏi lên khung chat NGAY LẬP TỨC rồi mới gọi AI
+                    if nut_gui_mess and cau_hoi_mess.strip():
+                        noi_dung_hoi = cau_hoi_mess.strip()
+                        ds_mess.append({"role": "user", "content": noi_dung_hoi})
+                        st.session_state.quiz_mess_pending[lop_hien_tai] = noi_dung_hoi
+                        st.rerun()
+
+                    # Bước 2: Sau khi câu hỏi + dòng "Đang suy nghĩ..." đã hiện trên màn hình -> stream câu trả lời của AI
+                    if cau_dang_cho and cho_ai_tra_loi is not None:
+                        prompt_mess = tao_prompt_mess_quiz(cau_dang_cho, lop_hien_tai, ds_hien_thi, ds_mess[:-1])
+                        phan_hoi = ""
+                        try:
+                            for chunk in goi_gemini_stream(prompt_mess):
+                                phan_hoi += chunk
+                                cho_ai_tra_loi.markdown(phan_hoi + " ▌")
+                            if not phan_hoi.strip():
+                                phan_hoi = "Mình chưa nhận được phản hồi, bạn thử gửi lại nhé."
+                        except Exception as e:
+                            phan_hoi = f"Đã xảy ra lỗi kết nối: {e}"
+
+                        cho_ai_tra_loi.markdown(phan_hoi)
+                        ds_mess.append({"role": "assistant", "content": phan_hoi})
+                        st.session_state.quiz_mess_pending[lop_hien_tai] = None
+                        st.rerun()
+
+# ==========================================
+# 6. HIỂN THỊ KHO HỌC LIỆU SGK (XẾP DỌC LỚP 6 -> 12, TẢI PDF)
+# ==========================================
+elif st.session_state.active_view == "sgk":
     ds_pdf = lay_danh_sach_pdf()
 
     col_back, _ = st.columns([1.6, 5])
     with col_back:
-        if st.button("← Quay lại trò chuyện", width="stretch"):
+        if st.button("← Quay lại trò chuyện", width="stretch", key="back_from_sgk"):
             st.session_state.active_view = "chat"
             st.rerun()
 
@@ -632,7 +1448,7 @@ if st.session_state.active_view == "sgk":
                             )
 
 # ==========================================
-# 6. KHUNG CHAT VẬT LÝ CHÍNH
+# 7. KHUNG CHAT VẬT LÝ CHÍNH
 # ==========================================
 else:
     cid_hien_tai = st.session_state.current_chat_id

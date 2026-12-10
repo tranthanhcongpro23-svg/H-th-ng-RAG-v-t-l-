@@ -1,5 +1,6 @@
 streamlit
-streamlit-pdf
 google-genai
 python-dotenv
 pillow
+pandas
+openpyxl
