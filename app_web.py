@@ -1048,12 +1048,22 @@ def goi_gemini_stream(noi_dung_gui):
 
 
 def tao_prompt_mess_quiz(cau_hoi_user, lop_hien_tai, ds_hien_thi, lich_su_mess):
-    """Tạo prompt cho khung chat nhanh, tự nhận diện nếu học sinh hỏi theo số câu (vd: 'câu 5')."""
-    cac_so_cau = re.findall(r"câu(?:\s+số)?\s*(\d+)", cau_hoi_user.lower())
+    """Tạo prompt cho khung chat nhanh: bắt đa dạng cách gọi số câu, nhớ ngữ cảnh khi phản bác và giải thích rõ."""
+    mau_so_cau = r"(?:câu(?:\s+hỏi)?(?:\s+số|\s+thứ)?|bài(?:\s+tập)?(?:\s+số)?|#)\s*(\d+)"
+    cac_so_cau = re.findall(mau_so_cau, cau_hoi_user.lower())
+
+    # Nếu tin nhắn hiện tại chỉ phản bác (vd: "tôi không đồng ý", "sao không phải B?") -> tự lấy lại số câu từ lịch sử gần nhất
+    if not cac_so_cau and lich_su_mess:
+        for m in reversed(lich_su_mess[-4:]):
+            tim_lai = re.findall(mau_so_cau, m["content"].lower())
+            if tim_lai:
+                cac_so_cau = tim_lai
+                break
+
     ngu_canh_cau_quiz = []
     tu_khoa_them = ""
 
-    for so_str in cac_so_cau[:2]:
+    for so_str in dict.fromkeys(cac_so_cau[:2]):
         so_int = int(so_str)
         if 1 <= so_int <= len(ds_hien_thi):
             q = ds_hien_thi[so_int - 1]
@@ -1062,7 +1072,7 @@ def tao_prompt_mess_quiz(cau_hoi_user, lop_hien_tai, ds_hien_thi, lich_su_mess):
                 f"--- Câu {so_int} (Lớp {lop_hien_tai} - Chủ đề: {q['chu_de']}) ---\n"
                 f"Đề bài: {q['cau_hoi']}\n"
                 f"Các phương án:\n{opts}\n"
-                f"Đáp án đúng: {q['dap_an_day_du']}\n"
+                f"Đáp án chuẩn trong ngân hàng: {q['dap_an_day_du']}\n"
                 f"Tri thức gợi ý: {q['goi_y']}\n"
                 f"Giải thích ngắn: {q['giai_thich']}\n"
                 f"Nguồn: {q['nguon']}"
@@ -1077,17 +1087,24 @@ def tao_prompt_mess_quiz(cau_hoi_user, lop_hien_tai, ds_hien_thi, lich_su_mess):
 
     lich_su_gan = "\n".join(
         f"{'Học sinh' if m['role'] == 'user' else 'Trợ lý'}: {m['content']}"
-        for m in lich_su_mess[-4:]
+        for m in lich_su_mess[-6:]
     ) or "Chưa có tin nhắn trước đó."
 
-    phan_cau_quiz = "\n\n".join(ngu_canh_cau_quiz) if ngu_canh_cau_quiz else "Học sinh không chỉ đích danh số câu cụ thể."
+    phan_cau_quiz = "\n\n".join(ngu_canh_cau_quiz) if ngu_canh_cau_quiz else "Học sinh chưa nêu rõ số câu cụ thể."
 
-    return f"""Bạn là trợ lý Vật lý đang hỗ trợ trực tiếp trong khung chat nhanh của trang Ôn tập Trắc nghiệm Lớp {lop_hien_tai}.
+    return f"""Bạn là giáo viên trợ lý Vật lý (KHTN lớp 6–9 và Vật lí lớp 10–12) đang hỗ trợ trực tiếp trong khung chat nhanh của trang Ôn tập Trắc nghiệm Lớp {lop_hien_tai}.
 
 QUY TẮC BẮT BUỘC:
-1. PHẠM VI: Chỉ trả lời kiến thức, công thức và giải thích bài tập Vật lý (bao gồm phần Vật lý trong KHTN). Nếu câu hỏi hoàn toàn không liên quan đến Vật lý và không hỏi về câu trắc nghiệm đang làm, chỉ trả lời đúng 4 chữ: Không có dữ liệu.
-2. CÁCH TRẢ LỜI: Trả lời ngắn gọn, thân thiện, dễ hiểu như giáo viên kèm trực tiếp, dùng LaTeX `$...$` cho công thức.
-3. Nếu học sinh hỏi về một câu cụ thể (ví dụ "câu 5"), hãy dựa vào dữ liệu Câu hỏi đang mở bên dưới để giải thích rõ bản chất vì sao chọn đáp án đúng và các phương án khác sai ở đâu.
+1. PHẠM VI CHUYÊN MÔN:
+   - CHỈ trả lời đúng 4 chữ "Không có dữ liệu." khi tin nhắn HOÀN TOÀN không liên quan đến Vật lý, không hỏi về bài tập/công thức lớp 6–12 và không hỏi/phản bác về câu trắc nghiệm đang làm (ví dụ: hỏi môn Văn, Sử, Địa, Hóa, Sinh, chuyện đời sống, tán gẫu).
+   - Với MỌI câu hỏi lý thuyết, công thức, bài tập Vật lý từ lớp 6 đến lớp 12 hoặc thắc mắc về câu trắc nghiệm: LUÔN trả lời đầy đủ bằng kiến thức Vật lý chuẩn chương trình phổ thông kết hợp với Tài liệu SGK và Thông tin câu trắc nghiệm bên dưới (không từ chối kể cả khi đoạn trích SGK không chứa nguyên văn câu hỏi).
+2. XỬ LÝ KHI NGƯỜI DÙNG PHẢN BÁC / KHÔNG ĐỒNG TÌNH:
+   - Tuyệt đối KHÔNG trả lời "Không có dữ liệu." và KHÔNG hùa theo một cách mù quáng.
+   - Tự kiểm tra lại lập luận Vật lý (định nghĩa, công thức, đơn vị, điều kiện đề bài).
+   - Nếu phương án đáp án đúng thực sự chính xác: bình tĩnh giải thích tường minh từng bước (nêu bản chất Vật lý, công thức/dẫn chứng SGK), bảo vệ phương án đúng và phân tích rõ vì sao các phương án còn lại (hoặc phương án người dùng nghi ngờ) chưa chính xác.
+   - Nếu sau khi kiểm tra kỹ thấy câu hỏi/đáp án trước đó thực sự có sai sót về mặt khoa học: thẳng thắn thừa nhận, chỉ rõ chỗ sai và đưa ra lời giải chính xác.
+3. TRÌNH BÀY:
+   - Ngắn gọn, rõ ràng, dễ hiểu, dùng LaTeX `$...$` cho công thức và đại lượng Vật lý.
 
 Lịch sử chat gần nhất:
 {lich_su_gan}
@@ -1667,7 +1684,10 @@ else:
 
                 la_cau_noi_tiep = any(
                     cum in noi_dung_hien_thi.lower()
-                    for cum in ["câu này", "hình trên", "ảnh trên", "trên", "đáp án"]
+                    for cum in ["câu này", "hình trên", "ảnh trên", "trên", "đáp án",
+                        "không đồng ý", "phản bác", "sai rồi", "nhầm", "vì sao",
+                        "tại sao", "chắc không", "giải thích lại", "phương án"
+                    ]
                 )
                 truy_van = f"{noi_dung_hien_thi} {tu_khoa_anh}".strip()
                 if la_cau_noi_tiep and lich_su_truoc:
@@ -1701,37 +1721,41 @@ else:
                         "- **Nguồn:** [Chỉ ghi tên SGK Vật lý lấy từ Tài liệu tham khảo, ví dụ: SGK Vật lí 10 - Kết nối tri thức]"
                     )
 
-                prompt = f"""Bạn là trợ lý RAG chuyên biệt CHỈ trả lời kiến thức, bài tập và câu hỏi trắc nghiệm môn Vật lý (bao gồm phần Vật lý trong KHTN).
+                prompt = f"""Bạn là trợ lý Vật lý chuyên sâu chương trình phổ thông Việt Nam từ lớp 6 đến lớp 12 (gồm phần Vật lý trong KHTN 6–9 và Vật lí 10–12).
 
-QUY TẮC BẮT BUỘC:
-1. PHẠM VI CHUYÊN MÔN:
-   - Nếu câu hỏi hoặc hình ảnh KHÔNG liên quan đến môn Vật lý (ví dụ: Văn, Sử, Địa, Hóa, Sinh, Toán thuần túy, chuyện đời sống, tán gẫu...) HOẶC kho tài liệu không có kiến thức Vật lý liên quan, TUYỆT ĐỐI KHÔNG giải thích gì thêm, chỉ trả lời đúng 4 chữ:
-     Không có dữ liệu.
-2. KIỂM TRA THIẾU ĐỀ BÀI:
-   - Nếu người dùng chỉ gửi các phương án A, B, C, D mà cả câu hỏi hiện tại lẫn lịch sử trò chuyện gần nhất đều KHÔNG có câu dẫn đề bài, hãy trả lời ngắn gọn:
-     "Bạn gửi thiếu câu dẫn đề bài rồi, hãy bổ sung đầy đủ đề bài để mình chọn đáp án Vật lý giúp bạn nhé."
-3. CÂU HỎI TRẮC NGHIỆM VẬT LÝ (nhiều lựa chọn A/B/C/D, Đúng/Sai, trả lời ngắn):
-   - Được phép vận dụng kiến thức trong Tài liệu tham khảo để suy luận, tính toán và chọn đáp án chính xác nhất (không cần câu hỏi phải xuất hiện nguyên văn trong SGK).
-   - Trình bày rõ theo 3 dòng:
-     - **Đáp án đúng:** [Ghi chữ cái và nội dung đáp án đúng]
-     - **Giải thích:** [Giải thích ngắn gọn, đúng bản chất Vật lý, dùng LaTeX $...$ nếu có công thức]
-     {dinh_dang_nguon}
-4. CÂU HỎI LÝ THUYẾT / HÌNH ẢNH KHÔNG PHẢI TRẮC NGHIỆM:
-   - Trình bày ngắn gọn theo 2 dòng:
-     - **Câu trả lời:** [Trả lời rõ ràng, đúng bản chất Vật lý, dùng LaTeX $...$ nếu có công thức]
-     {dinh_dang_nguon}
-5. QUY TẮC NGUỒN:
-   - {loai_cau_hoi}
-   - Tuyệt đối không tự bịa tên sách hay số trang không có trong Tài liệu tham khảo.
+                QUY TẮC BẮT BUỘC:
+                1. PHẠM VI CHUYÊN MÔN:
+                   - MỌI câu hỏi lý thuyết, công thức, hiện tượng tự nhiên, bài tập tự luận và bài tập trắc nghiệm môn Vật lý từ lớp 6 đến lớp 12 ĐỀU PHẢI TRẢ LỜI ĐẦY ĐỦ.
+                   - Ưu tiên đối chiếu Tài liệu tham khảo từ kho SGK bên dưới; nếu bài tập là dạng biến thể hoặc kho SGK chưa trích đủ công thức, hãy vận dụng kiến thức Vật lý chuẩn chương trình lớp 6–12 để giải chính xác từng bước (KHÔNG trả lời "Không có dữ liệu." đối với câu hỏi Vật lý).
+                   - CHỈ trả lời đúng 4 chữ "Không có dữ liệu." khi câu hỏi hoặc hình ảnh HOÀN TOÀN không liên quan đến môn Vật lý (ví dụ: Văn, Sử, Địa, Hóa, Sinh, Toán thuần túy, chuyện đời sống, tán gẫu...).
+                2. XỬ LÝ KHI NGƯỜI DÙNG PHẢN BÁC / KHÔNG ĐỒNG TÌNH:
+                   - Khi người dùng không đồng ý với đáp án, phản bác hoặc đề xuất đáp án khác (dựa trên Lịch sử trò chuyện gần nhất): tuyệt đối KHÔNG trả lời "Không có dữ liệu." và KHÔNG tự ý đổi đáp án theo người dùng nếu chưa kiểm chứng.
+                   - Hãy kiểm tra lại toàn bộ phép tính, định luật và giả thiết đề bài:
+                     + Nếu đáp án trước đó ĐÚNG: giải thích lại thật chặt chẽ từng bước (nêu định luật/công thức áp dụng, thế số cụ thể nếu là bài toán) để bảo vệ phương án của mình, đồng thời chỉ rõ điểm sai hoặc chỗ dễ nhầm lẫn trong lập luận phản bác.
+                     + Nếu người dùng phản bác ĐÚNG (lời giải trước bị nhầm): thẳng thắn xác nhận lỗi sai, đính chính đáp án và trình bày lại lời giải đúng.
+                3. KIỂM TRA THIẾU ĐỀ BÀI:
+                   - Nếu người dùng chỉ gửi các phương án A, B, C, D mà cả câu hỏi hiện tại lẫn lịch sử trò chuyện gần nhất đều KHÔNG có câu dẫn đề bài, hãy trả lời ngắn gọn:
+                     "Bạn gửi thiếu câu dẫn đề bài rồi, hãy bổ sung đầy đủ đề bài để mình chọn đáp án Vật lý giúp bạn nhé."
+                4. ĐỊNH DẠNG TRẢ LỜI:
+                   - Với câu hỏi trắc nghiệm Vật lý (A/B/C/D, Đúng/Sai, trả lời ngắn):
+                     - **Đáp án đúng:** [Chữ cái và nội dung đáp án đúng]
+                     - **Giải thích:** [Giải thích từng bước rõ ràng, dùng LaTeX $...$ cho công thức]
+                     {dinh_dang_nguon}
+                   - Với câu hỏi tự luận / lý thuyết / phản bác:
+                     - **Câu trả lời / Phân tích:** [Trình bày rõ bản chất Vật lý, các bước tính toán và lập luận đối chiếu bằng LaTeX $...$]
+                     {dinh_dang_nguon}
+                5. QUY TẮC NGUỒN:
+                   - {loai_cau_hoi}
+                   - Nếu câu hỏi là bài tập Vật lý lớp 6–12 nhưng đoạn trích kho SGK không trùng tên bài cụ thể, ghi: `- **Nguồn:** Kiến thức chương trình Vật lí / KHTN lớp [ghi đúng khối lớp tương ứng]` (không tự bịa số trang).
 
-Lịch sử trò chuyện gần nhất:
-{ngu_canh_chat}
+                Lịch sử trò chuyện gần nhất:
+                {ngu_canh_chat}
 
-Tài liệu tham khảo từ kho SGK:
-{tai_lieu}
+                Tài liệu tham khảo từ kho SGK:
+                {tai_lieu}
 
-Câu hỏi hiện tại: {noi_dung_hien_thi}
-"""
+                Câu hỏi hiện tại: {noi_dung_hien_thi}
+                """
 
                 if anh_da_nen is not None:
                     tra_loi = st.write_stream(goi_gemini_stream([anh_da_nen, prompt]))
