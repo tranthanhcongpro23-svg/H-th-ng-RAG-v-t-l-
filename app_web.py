@@ -452,47 +452,66 @@ st.markdown("""
 
     /* ======================================================
        KHUNG CHATBOT NỔI DẠNG MESSENGER (THU NHỎ ICON <-> PHÓNG TO BOX)
+       
        ====================================================== */
     /* Bong bóng icon tròn khi thu nhỏ ở góc dưới bên phải */
+    [data-testid="stMainBlockContainer"] .st-key-quiz_mess_fab,
     .st-key-quiz_mess_fab {
         position: fixed !important;
-        bottom: 26px !important;
-        right: 28px !important;
+        bottom: 76px !important;
+        right: 24px !important;
         width: auto !important;
         z-index: 99999 !important;
     }
+    [data-testid="stMainBlockContainer"] .st-key-quiz_mess_fab .stButton button,
     .st-key-quiz_mess_fab button {
-        width: 62px !important;
-        height: 62px !important;
-        min-width: 62px !important;
-        min-height: 62px !important;
+        position: relative !important;
+        width: 58px !important;
+        height: 58px !important;
+        min-width: 58px !important;
+        min-height: 58px !important;
         border-radius: 50% !important;
         padding: 0 !important;
-        display: flex !important;
-        align-items: center !important;
-        justify-content: center !important;
         background: linear-gradient(135deg, #0284C7 0%, #38BDF8 100%) !important;
-        border: 2.5px solid #BAE6FD !important;
-        box-shadow: 0 8px 26px rgba(56, 189, 248, 0.55) !important;
+        border: 2px solid #BAE6FD !important;
+        box-shadow: 0 6px 22px rgba(56, 189, 248, 0.55) !important;
         transition: transform 0.2s ease, box-shadow 0.2s ease !important;
     }
+    [data-testid="stMainBlockContainer"] .st-key-quiz_mess_fab .stButton button:hover,
     .st-key-quiz_mess_fab button:hover {
         transform: scale(1.08) !important;
-        box-shadow: 0 10px 30px rgba(56, 189, 248, 0.72) !important;
+        box-shadow: 0 10px 28px rgba(56, 189, 248, 0.78) !important;
         background: linear-gradient(135deg, #0369A1 0%, #7DD3FC 100%) !important;
+        border-color: #E0F2FE !important;
     }
-    .st-key-quiz_mess_fab button p {
-        font-size: 1.75rem !important;
-        line-height: 1 !important;
-        margin: 0 !important;
-        color: #FFFFFF !important;
+    /* Ẩn toàn bộ nội dung con bên trong nút để không đẩy lệch icon */
+    [data-testid="stMainBlockContainer"] .st-key-quiz_mess_fab .stButton button > *,
+    .st-key-quiz_mess_fab button > * {
+        display: none !important;
+    }
+    /* Căn tuyệt đối icon SVG trắng vào tâm hình tròn */
+    [data-testid="stMainBlockContainer"] .st-key-quiz_mess_fab .stButton button::after,
+    .st-key-quiz_mess_fab button::after {
+        content: "";
+        position: absolute !important;
+        top: 50% !important;
+        left: 50% !important;
+        transform: translate(-50%, -50%) !important;
+        pointer-events: none;
+        width: 30px;
+        height: 30px;
+        background-repeat: no-repeat;
+        background-position: center;
+        background-size: contain;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='white'%3E%3Cpath d='M12 3C6.5 3 2 6.8 2 11.5c0 2.5 1.3 4.8 3.4 6.4-.2 1.4-.9 2.7-1.7 3.5-.2.2-.1.6.2.6 1.8 0 3.7-.6 5.1-1.5.9.2 2 .4 3 .4 5.5 0 10-3.8 10-8.4S17.5 3 12 3z'/%3E%3Ccircle cx='8' cy='11.5' r='1.35' fill='%230284C7'/%3E%3Ccircle cx='12' cy='11.5' r='1.35' fill='%230284C7'/%3E%3Ccircle cx='16' cy='11.5' r='1.35' fill='%230284C7'/%3E%3C/svg%3E");
     }
 
-    /* Cửa sổ popup Messenger khi phóng to */
+    /* Cửa sổ popup Messenger khi phóng to (ghim nổi ở góc dưới phải, phía trên Manage app) */
+    [data-testid="stMainBlockContainer"] .st-key-quiz_mess_popup,
     .st-key-quiz_mess_popup {
         position: fixed !important;
-        bottom: 22px !important;
-        right: 26px !important;
+        bottom: 72px !important;
+        right: 24px !important;
         width: 420px !important;
         max-width: calc(100vw - 28px) !important;
         z-index: 99999 !important;
@@ -547,6 +566,107 @@ st.markdown("""
         font-weight: 800 !important;
         line-height: 1 !important;
     }
+    /* Tin nhắn trong cửa sổ Messenger */
+    .st-key-quiz_mess_popup [data-testid="stChatMessage"] {
+        background-color: #133452 !important;
+        border: 1px solid rgba(56, 189, 248, 0.22) !important;
+        border-radius: 14px !important;
+        padding: 0.65rem 0.9rem !important;
+        margin-bottom: 0.55rem !important;
+    }
+    .st-key-quiz_mess_popup [data-testid="stChatMessage"] [data-testid="stMarkdownContainer"] p,
+    .st-key-quiz_mess_popup [data-testid="stChatMessage"] [data-testid="stMarkdownContainer"] li {
+        font-size: 1.02rem !important;
+        line-height: 1.55 !important;
+        color: #F8FAFC !important;
+    }
+    .st-key-quiz_mess_popup [data-testid="stFormSubmitButton"] button {
+        background-color: #38BDF8 !important;
+        border: 1.5px solid #7DD3FC !important;
+        border-radius: 10px !important;
+        min-height: 42px !important;
+    }
+    .st-key-quiz_mess_popup [data-testid="stFormSubmitButton"] button p {
+        color: #051320 !important;
+        font-weight: 800 !important;
+        font-size: 1.1rem !important;
+    }
+    .st-key-quiz_mess_popup [data-testid="stFormSubmitButton"] button:hover {
+        background-color: #7DD3FC !important;
+    }
+    .st-key-quiz_mess_fab {
+        position: fixed !important;
+        bottom: 76px !important;
+        right: 24px !important;
+        width: auto !important;
+        z-index: 99999 !important;
+    }
+    [data-testid="stMainBlockContainer"] .st-key-quiz_mess_fab .stButton button,
+    .st-key-quiz_mess_fab button {
+        width: 58px !important;
+        height: 58px !important;
+        min-width: 58px !important;
+        min-height: 58px !important;
+        border-radius: 50% !important;
+        padding: 0 !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        background: linear-gradient(135deg, #0284C7 0%, #38BDF8 100%) !important;
+        border: 2px solid #BAE6FD !important;
+        box-shadow: 0 6px 22px rgba(56, 189, 248, 0.55) !important;
+        transition: transform 0.2s ease, box-shadow 0.2s ease !important;
+    }
+    [data-testid="stMainBlockContainer"] .st-key-quiz_mess_fab .stButton button:hover,
+    .st-key-quiz_mess_fab button:hover {
+        transform: scale(1.08) !important;
+        box-shadow: 0 10px 28px rgba(56, 189, 248, 0.78) !important;
+        background: linear-gradient(135deg, #0369A1 0%, #7DD3FC 100%) !important;
+        border-color: #E0F2FE !important;
+    }
+    /* Ẩn emoji cũ và thay bằng icon bong bóng chat SVG trắng sắc nét */
+    [data-testid="stMainBlockContainer"] .st-key-quiz_mess_fab .stButton button,
+    .st-key-quiz_mess_fab button {
+        position: relative !important;
+        width: 58px !important;
+        height: 58px !important;
+        min-width: 58px !important;
+        min-height: 58px !important;
+        border-radius: 50% !important;
+        padding: 0 !important;
+        background: linear-gradient(135deg, #0284C7 0%, #38BDF8 100%) !important;
+        border: 2px solid #BAE6FD !important;
+        box-shadow: 0 6px 22px rgba(56, 189, 248, 0.55) !important;
+        transition: transform 0.2s ease, box-shadow 0.2s ease !important;
+    }
+    [data-testid="stMainBlockContainer"] .st-key-quiz_mess_fab .stButton button:hover,
+    .st-key-quiz_mess_fab button:hover {
+        transform: scale(1.08) !important;
+        box-shadow: 0 10px 28px rgba(56, 189, 248, 0.78) !important;
+        background: linear-gradient(135deg, #0369A1 0%, #7DD3FC 100%) !important;
+        border-color: #E0F2FE !important;
+    }
+    /* Ẩn toàn bộ nội dung con bên trong nút để không đẩy lệch icon */
+    [data-testid="stMainBlockContainer"] .st-key-quiz_mess_fab .stButton button > *,
+    .st-key-quiz_mess_fab button > * {
+        display: none !important;
+    }
+    /* Căn tuyệt đối icon SVG trắng vào tâm hình tròn */
+    [data-testid="stMainBlockContainer"] .st-key-quiz_mess_fab .stButton button::after,
+    .st-key-quiz_mess_fab button::after {
+        content: "";
+        position: absolute !important;
+        top: 50% !important;
+        left: 50% !important;
+        transform: translate(-50%, -50%) !important;
+        width: 30px;
+        height: 30px;
+        background-repeat: no-repeat;
+        background-position: center;
+        background-size: contain;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='white'%3E%3Cpath d='M12 3C6.5 3 2 6.8 2 11.5c0 2.5 1.3 4.8 3.4 6.4-.2 1.4-.9 2.7-1.7 3.5-.2.2-.1.6.2.6 1.8 0 3.7-.6 5.1-1.5.9.2 2 .4 3 .4 5.5 0 10-3.8 10-8.4S17.5 3 12 3z'/%3E%3Ccircle cx='8' cy='11.5' r='1.35' fill='%230284C7'/%3E%3Ccircle cx='12' cy='11.5' r='1.35' fill='%230284C7'/%3E%3Ccircle cx='16' cy='11.5' r='1.35' fill='%230284C7'/%3E%3C/svg%3E");
+    }
+    
     /* Tin nhắn trong cửa sổ Messenger */
     .st-key-quiz_mess_popup [data-testid="stChatMessage"] {
         background-color: #133452 !important;
