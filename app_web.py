@@ -2011,7 +2011,7 @@ if st.session_state.active_view == "quiz":
                             )
                             if lua_chon_user is not None:
                                 chu_cai_user = lua_chon_user.strip()[0].upper()
-                                la_dung = cham_tra_loi_ngan(tra_loi_ngan, q["dap_an_dung"], q_id=q["id"], cau_hoi=q["cau_hoi"])
+                                la_dung = (chu_cai_user == str(q["dap_an_dung"]).strip().upper())
                                 if la_dung:
                                     st.markdown(
                                         '<div class="quiz-result-ok"><b>✅ Chính xác!</b></div>',
