@@ -1,6 +1,8 @@
 streamlit
+chromadb
 google-genai
 python-dotenv
 pillow
 pandas
+sentence-transformers
 openpyxl
