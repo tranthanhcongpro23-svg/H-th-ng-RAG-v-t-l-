@@ -2339,7 +2339,7 @@ else:
                             unsafe_allow_html=True
                         )
                     else:
-                        c_up, c_down, _ = st.columns([0.9, 1.1, 6], gap="small")
+                        c_up, c_down, _ = st.columns([1.8, 2.2, 6], gap="small")
                         with c_up:
                             if st.button("👍 Hữu ích", key=f"up_{fb_key}", use_container_width=True):
                                 st.session_state.feedback_map[fb_key] = "Hữu ích (👍)"
